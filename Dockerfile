@@ -6,7 +6,7 @@
 #
 # An NVIDIA GPU is needed (the node moves the network to CUDA device 0).
 # Options (-e): RATE (bag speed, default 0.5), BEV_SCALE (default 0.001, the value of config/m2dgr.yaml),
-# TIME_UNIT (default 2, the value of config/m2dgr.yaml), LOOP=true (loop closure).
+# TIME_UNIT (default 0, the value of config/m2dgr.yaml), LOOP=true (loop closure).
 # <out> gets the trajectory and the scores.
 #
 # For local use only: OpenCV is built here with its "non-free" option (SURF, which the node creates at

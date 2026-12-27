@@ -6,7 +6,7 @@ OUT_DIR=${OUT_DIR:-/out}
 RATE=${RATE:-0.5}
 BEV_SCALE=${BEV_SCALE:-0.001}
 LOOP=${LOOP:-false}
-TIME_UNIT=${TIME_UNIT:-2}
+TIME_UNIT=${TIME_UNIT:-0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 BAG=$DATA_DIR/street_08_lidar_imu.bag
 [ -f "$BAG" ] || { echo "[demo] $BAG is missing: run docker/fetch_data.py first"; exit 1; }

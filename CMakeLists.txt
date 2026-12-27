@@ -128,4 +128,4 @@ catkin_package(
 add_executable(bevlio_mapping src/laserMapping.cpp include/ikd-Tree/ikd_Tree.cpp src/preprocess.cpp)
 target_link_libraries(bevlio_mapping ${PROJECT_NAME} ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${PYTHON_LIBRARIES} ${OpenCV_LIBRARIES} ${TORCH_LIBRARIES} ${FLANN_LIBRARIES} ${OpenCV_LIBS} gtsam)
 target_include_directories(bevlio_mapping PRIVATE ${PYTHON_INCLUDE_DIRS})
-add_dependencies(bevlio_mapping fast_lio_generate_messages_cpp)
+add_dependencies(bevlio_mapping bev_lio_lc_generate_messages_cpp)

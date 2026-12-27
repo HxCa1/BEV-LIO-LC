@@ -1,7 +1,7 @@
 <launch>
   <!-- The authors' M2DGR launch file without RViz; the arguments default to its own values. -->
   <arg name="bev_scale" default="0.001"/>
-  <arg name="time_unit" default="2"/>
+  <arg name="time_unit" default="0"/>
   <arg name="loop" default="false"/>
   <include file="$(find bev_lio_lc)/launch/m2dgr.launch">
     <arg name="rviz" value="false"/>
