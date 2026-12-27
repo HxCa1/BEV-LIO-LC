@@ -170,6 +170,7 @@ struct BEVFrame {
     cv::Mat img_with_keypoints;
     cv::Mat img_dense;
     M4D T_current_last;
+    M4D T_world_lidar = M4D::Identity();
     PointCloudXYZI::Ptr points{new PointCloudXYZI()}; 
 
     // std::vector<std::vector<std::vector<float>>> local_feats; // 128
@@ -187,6 +188,7 @@ struct BEVFrame {
         f.img_with_keypoints   = img_with_keypoints.clone();
         f.img_dense            = img_dense.clone();
         f.T_current_last       = T_current_last;
+        f.T_world_lidar        = T_world_lidar;
         if (points) {
             f.points = boost::make_shared<PointCloudXYZI>(*points); 
         } else {

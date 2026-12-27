@@ -12,6 +12,7 @@ class BEVProjector {
     double resolution() const {return resolution_;}
 
     V3D turn_pixel_to_point(const V3D& pixel_uv);
+    Eigen::Vector2d turn_point_to_pixel(const V3D& point_xyz) const;
     
     void getBEV(BEVFrame& frame);
 

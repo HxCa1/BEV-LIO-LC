@@ -2123,71 +2123,44 @@ void h_share_bev_matches(state_ikfom &s, esekfom::dyn_share_datastruct<double> &
         return;
     }
 
-    M4D T_GI = M4D::Identity();
-    T_GI.block<3, 3>(0, 0) = s.rot.toRotationMatrix();
-    T_GI.block<3, 1>(0, 3) = s.pos;
-    M3D R_IG = T_GI.block<3, 3>(0, 0).transpose();
+    const M3D R_IG = s.rot.toRotationMatrix().transpose();
+    const M3D R_LI = s.offset_R_L_I.toRotationMatrix().transpose();
+    const double resolution = projector->resolution();
+    Eigen::Matrix<double, 2, 3> dprojection;
+    dprojection << 0.0, -1.0 / resolution, 0.0,
+                   -1.0 / resolution, 0.0, 0.0;
 
-    M4D T_GL = T_GI * T_IL;
-    M4D T_LG = M4D::Identity();
-    T_LG.block<3, 3>(0, 0) = T_GL.block<3, 3>(0, 0).transpose();
-    T_LG.block<3, 1>(0, 3) = -T_GL.block<3, 3>(0, 0).transpose() * T_GL.block<3, 1>(0, 3);
-
-    M3D R_LG = T_LG.block<3, 3>(0, 0);
-    V3D p_LG = T_LG.block<3, 1>(0, 3);
-
-    int match_num = feature_manager->matches().size();
-    double resolution_ = feature_manager->resolution();
-    ekfom_data.h_x = MatrixXd::Zero(match_num,12);
-    ekfom_data.h = VectorXd::Zero(match_num);
+    // Each match supplies a signed, two-dimensional pixel innovation.
+    // Re-evaluate the prediction at every EKF iteration using the current s.
+    const int match_num = feature_manager->matches().size();
+    ekfom_data.h_x = MatrixXd::Zero(2 * match_num, 12);
+    ekfom_data.h = VectorXd::Zero(2 * match_num);
 
     int i = 0;
     for (const auto& match : feature_manager->matches()) {
-        const cv::DMatch& best_match = match;
-        const cv::Point2f& curr_pt = current_frame.keypoints[best_match.queryIdx].pt;
-        const cv::Point2f& last_pt = last_frame.keypoints[best_match.trainIdx].pt;
-        
-        double u = curr_pt.x;
-        double v = curr_pt.y;
-        double u_last = last_pt.x;
-        double v_last = last_pt.y;
+        const cv::Point2f& curr_pt = current_frame.keypoints[match.queryIdx].pt;
+        const cv::Point2f& last_pt = last_frame.keypoints[match.trainIdx].pt;
+        const V3D point_last = projector->turn_pixel_to_point(V3D(last_pt.x, last_pt.y, 0.0));
+        const V3D point_world = last_frame.T_world_lidar.block<3, 3>(0, 0) * point_last
+                             + last_frame.T_world_lidar.block<3, 1>(0, 3);
+        const V3D point_imu = R_IG * (point_world - s.pos);
+        const V3D point_lidar = R_LI * (point_imu - s.offset_T_L_I);
+        const Eigen::Vector2d prediction = projector->turn_point_to_pixel(point_lidar);
+        ekfom_data.h.segment<2>(2 * i) = Eigen::Vector2d(curr_pt.x, curr_pt.y) - prediction;
 
-        Eigen::Vector2d pixel_curr(u, v);
-        Eigen::Vector2d pixel_last(u_last, v_last);
-
-        Eigen::Vector2d pixel_last_undistorted = 
-            current_frame.T_current_last.block<2, 2>(0, 0) * pixel_last + current_frame.T_current_last.block<2, 1>(0, 3);
-
-        Eigen::Matrix<double,1,2> dmatches;
-        dmatches << 1, 1;
-
-        Eigen::MatrixXd de_dp = Eigen::MatrixXd::Zero(2,3);
-        // u = y_max -y / resolation
-        // v = x_max - x / resolation
-        de_dp << 0,-1/resolution_,0,
-                -1/resolution_,0,0;
-
-        Eigen::Matrix<double, 3, 6> dp_dtf_xy;
-
-        V3D pixel_3d;
-        pixel_3d << v_last, u_last, 0; // ignore z-axis
-
-        V3D points_3d_L = projector->turn_pixel_to_point(pixel_3d);
-        V3D points_3d_G = T_GL.block<3,3>(0,0)*points_3d_L + T_GL.block<3,1>(0,3);
-        V3D delta = points_3d_G;
-        delta.head<2>() -= T_GI.block<2,1>(0,3);
-        V3D points_3d_I = R_IG * delta;
-
-        M3D points_3d_x;
-        points_3d_x << SKEW_SYM_MATRX(points_3d_I);// points_3d^
-
-        dp_dtf_xy << current_frame.T_current_last.block<3,3>(0,0)*R_IG, -current_frame.T_current_last.block<3,3>(0,0)*points_3d_x;
-
-        double z_match = (pixel_curr - pixel_last_undistorted).norm();
-
-        ekfom_data.h(i) = z_match;
-        ekfom_data.h_x.block<1, 6>(i, 0) = dmatches * de_dp * dp_dtf_xy;
-        i++;
+        // H is the derivative of the predicted measurement; IKFoM expects
+        // the innovation z - h(s). Rotations use a right SO(3) perturbation.
+        M3D point_imu_cross;
+        point_imu_cross << SKEW_SYM_MATRX(point_imu);
+        ekfom_data.h_x.block<2, 3>(2 * i, 0) = -dprojection * R_LI * R_IG;
+        ekfom_data.h_x.block<2, 3>(2 * i, 3) = dprojection * R_LI * point_imu_cross;
+        if (extrinsic_est_en) {
+            M3D point_lidar_cross;
+            point_lidar_cross << SKEW_SYM_MATRX(point_lidar);
+            ekfom_data.h_x.block<2, 3>(2 * i, 6) = dprojection * point_lidar_cross;
+            ekfom_data.h_x.block<2, 3>(2 * i, 9) = -dprojection * R_LI;
+        }
+        ++i;
     }
 }
 
@@ -2480,6 +2453,11 @@ int main(int argc, char** argv)
                 current_frame.header = header;
             }
 
+            current_frame.T_world_lidar.setIdentity();
+            current_frame.T_world_lidar.block<3, 3>(0, 0) =
+                state_point.rot.toRotationMatrix() * state_point.offset_R_L_I.toRotationMatrix();
+            current_frame.T_world_lidar.block<3, 1>(0, 3) = pos_lid;
+
             image_processor->createImages(current_frame);
 
             if (visualize_en_ == 1)
@@ -2590,6 +2568,9 @@ int main(int argc, char** argv)
             state_point = kf.get_x();
             euler_cur = SO3ToEuler(state_point.rot);
             pos_lid = state_point.pos + state_point.rot * state_point.offset_T_L_I;
+            current_frame.T_world_lidar.block<3, 3>(0, 0) =
+                state_point.rot.toRotationMatrix() * state_point.offset_R_L_I.toRotationMatrix();
+            current_frame.T_world_lidar.block<3, 1>(0, 3) = pos_lid;
             geoQuat.x = state_point.rot.coeffs()[0];
             geoQuat.y = state_point.rot.coeffs()[1];
             geoQuat.z = state_point.rot.coeffs()[2];

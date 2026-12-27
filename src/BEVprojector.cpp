@@ -42,9 +42,16 @@ void BEVProjector::voxelDownSample(BEVFrame& frame) {
 }
 
 V3D BEVProjector::turn_pixel_to_point(const V3D& pixel_uv) {
-    float x = (x_max_ind_ - pixel_uv.x()) * resolution_;
-    float y = (y_max_ind_ - pixel_uv.y()) * resolution_; 
-    return V3D(y, x, 0.0);
+    // getBEV stores y along image columns (u) and x along rows (v).
+    const double x = (y_max_ind_ - pixel_uv.y()) * resolution_;
+    const double y = (x_max_ind_ - pixel_uv.x()) * resolution_;
+    return V3D(x, y, 0.0);
+}
+
+Eigen::Vector2d BEVProjector::turn_point_to_pixel(const V3D& point_xyz) const {
+    const double u = x_max_ind_ - point_xyz.y() / resolution_;
+    const double v = y_max_ind_ - point_xyz.x() / resolution_;
+    return Eigen::Vector2d(u, v);
 }
 
 void BEVProjector::getBEV(BEVFrame& frame) {

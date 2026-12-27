@@ -152,7 +152,9 @@ void BEVFeatureManager::getFAST(BEVFrame& frame, bool draw_feature) {
         int v = static_cast<int>(kp.pt.y);
 
         // from CWH to WHC
-        torch::Tensor descriptor = frame.local_feats.index({0, torch::indexing::Slice(), v, u});
+        // The indexed tensor is a strided view into the CxHxW feature map.
+        // Materialize it before copying its data into the OpenCV row.
+        torch::Tensor descriptor = frame.local_feats.index({0, torch::indexing::Slice(), v, u}).contiguous();
         descriptors.push_back(descriptor);
     }
 
