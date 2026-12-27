@@ -1,0 +1,9 @@
+# bev and image: the values of config/m2dgr.yaml. The last three: the values of config/mcd_o2.yaml.
+loop:
+  bev: {max_x_: 80, min_x_: -80, max_y_: 80, min_y_: -80, voxel_size: 0.4, resolution: 0.4,
+        downsample: true, normalize_to_255: true}
+  image: {brightness_filter: false, dyn_scale: true, blur: false, ratio_thresh: 1,
+          matcher: "BF", match_mode: "ransac", ransac_threshold: 5}
+loop_with_ORB_: 1
+historyKeyframeSearchRadius: 10
+historyKeyframeSearchTimeDiff: 25

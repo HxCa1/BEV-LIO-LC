@@ -1,0 +1,17 @@
+<launch>
+  <!-- The authors' M2DGR launch file without RViz; the arguments default to its own values. -->
+  <arg name="bev_scale" default="0.001"/>
+  <arg name="time_unit" default="2"/>
+  <arg name="loop" default="false"/>
+  <include file="$(find bev_lio_lc)/launch/m2dgr.launch">
+    <arg name="rviz" value="false"/>
+  </include>
+  <param name="filter/bev_scale" type="double" value="$(arg bev_scale)"/>
+  <param name="preprocess/timestamp_unit" type="int" value="$(arg time_unit)"/>
+  <param name="loopClosureEnableFlag" type="bool" value="$(arg loop)"/>
+  <!-- m2dgr.yaml has no settings for the loop closure: use those of its odometry,
+       as the MCD files of the authors do. -->
+  <group if="$(arg loop)">
+    <rosparam command="load" file="$(find bev_lio_lc)/docker/loop_m2dgr.yaml"/>
+  </group>
+</launch>
